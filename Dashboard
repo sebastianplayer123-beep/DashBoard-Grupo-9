@@ -1,0 +1,77 @@
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+
+# Configuración Pro
+st.set_page_config(page_title="TEC - Dashboard Impacto Ambiental", layout="wide")
+
+# Estilo de encabezado con datos del informe [cite: 1, 4, 5]
+st.title("📊 Dashboard Técnico: Impacto Ambiental del Concreto")
+st.caption("Tecnológico de Costa Rica | Ingeniería en Producción Industrial | Grupo #9")
+
+# --- BARRA LATERAL DE CONTROL (Variables Críticas) ---
+st.sidebar.header("Panel de Control (Variables Críticas)")
+st.sidebar.markdown("Ajuste los parámetros según el informe[cite: 64]:")
+
+# Variable 1: Temperatura [cite: 35]
+v_temp = st.sidebar.slider("Temperatura del Horno (°C)", 1300, 1600, 1450)
+# Variable 2: Relación a/c [cite: 39, 67]
+v_ac = st.sidebar.slider("Relación Agua/Cemento (a/c)", 0.3, 0.8, 0.5)
+# Variable 3: Energía [cite: 46, 69]
+v_energia = st.sidebar.number_input("Consumo Energético (kWh/ton)", 700, 1300, 950)
+
+# --- CÁLCULOS TÉCNICOS ---
+# Ambiental: Emisiones por descarbonatación (60%) vs Combustible [cite: 38, 41]
+co2_quimico = 530 
+co2_termico = (v_energia * 0.45) * (v_temp / 1450)
+co2_total = co2_quimico + co2_termico
+
+# Técnico: Resistencia (MPa) basada en a/c [cite: 39]
+resistencia_mpa = 80 * (0.85 - v_ac)
+
+# --- FILA 1: KPIs ---
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("Resistencia Estimada", f"{resistencia_mpa:.1f} MPa", "Técnico")
+col2.metric("Eficiencia Térmica", f"{(1450/v_temp)*100:.1f}%", "Proceso")
+col3.metric("Huella CO2 Total", f"{co2_total:.0f} kg/ton", "-15% Obj", delta_color="inverse")
+col4.metric("Costo Energético", f"${(v_energia * 0.12):.2f}/ton", "Económico")
+
+st.markdown("---")
+
+# --- FILA 2: GRÁFICAS DE ANÁLISIS ---
+col_left, col_right = st.columns(2)
+
+with col_left:
+    st.subheader("Desglose de Emisiones (CO2)")
+    # Basado en la composición química del clínker [cite: 37, 38]
+    fig_pie = px.pie(
+        values=[co2_quimico, co2_termico], 
+        names=['Descarbonatación (Química)', 'Combustibles Fósiles'],
+        hole=0.4,
+        color_discrete_sequence=['#FF4B4B', '#1F77B4']
+    )
+    st.plotly_chart(fig_pie, use_container_width=True)
+
+with col_right:
+    st.subheader("Relación Resistencia vs. Porosidad")
+    # A mayor relación a/c, mayor porosidad y menor durabilidad [cite: 43, 44]
+    x_val = np.linspace(0.3, 0.8, 20)
+    y_val = 80 * (0.85 - x_val)
+    fig_line = px.line(x=x_val, y=y_val, labels={'x': 'Relación a/c', 'y': 'Resistencia (MPa)'})
+    fig_line.add_vline(x=v_ac, line_dash="dash", line_color="red")
+    st.plotly_chart(fig_line, use_container_width=True)
+
+# --- FILA 3: MATRIZ DE IMPACTO (ISO 31000) ---
+st.subheader("Visualización de la Matriz de Priorización [cite: 56, 64]")
+matriz_data = pd.DataFrame({
+    'Variable': ['Temp. Clinker', 'Relación a/c', 'Consumo Energía', 'Emisiones CO2', 'Eficiencia Horno'],
+    'Impacto': [5, 4, 5, 5, 4],
+    'Controlabilidad': [4, 5, 4, 3, 3],
+    'Puntuación': [20, 20, 20, 15, 12]
+})
+fig_scatter = px.scatter(matriz_data, x="Controlabilidad", y="Impacto", size="Puntuación", 
+                 text="Variable", color="Puntuación", color_continuous_scale="RdYlGn")
+st.plotly_chart(fig_scatter, use_container_width=True)
+
+st.warning(f"⚠️ **Objetivo 2026:** Para reducir el impacto un 15%, la huella debe bajar a {co2_total*0.85:.1f} kg CO2/ton.")
